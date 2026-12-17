@@ -557,6 +557,158 @@ async function startServer() {
     }
   });
 
+  app.post('/api/beasiswa/evaluate', async (req, res) => {
+    try {
+      const {
+        studentName = 'Santri 313',
+        schoolName = '',
+        level = 'sma',
+        track = 'prestasi',
+        focusSubject = 'IPA Terpadu',
+        essay = '',
+        stats = {},
+      } = req.body ?? {};
+
+      if (!essay || typeof essay !== 'string' || essay.trim().length < 10) {
+        res.status(400).json({
+          error: 'Mohon tulis motivasi belajar atau kondisi pengajuan minimal 10 karakter.',
+        });
+        return;
+      }
+
+      const ai = createAiClient();
+      const quizAvg = typeof stats.avgPercentage === 'number' ? stats.avgPercentage : 0;
+      const quizSessions = typeof stats.sessions === 'number' ? stats.sessions : 0;
+      const perfectCount = typeof stats.perfectSessions === 'number' ? stats.perfectSessions : 0;
+      const badgesCount = typeof stats.unlockedBadges === 'number' ? stats.unlockedBadges : 0;
+      const masteredCards = typeof stats.masteredFlashcards === 'number' ? stats.masteredFlashcards : 0;
+
+      const trackLabel =
+        track === 'ketekunan'
+          ? 'Beasiswa Ketekunan & Hafalan Sains'
+          : track === 'keringanan'
+          ? 'Beasiswa Keringanan Pendidikan & Kitab/Alat Praktikum'
+          : 'Beasiswa Prestasi Sains (KSM / OSN)';
+
+      const levelLabel =
+        level === 'smp' ? 'MTs / SMP' : level === 'olimpiade' ? 'KSM / OSN' : 'MA / SMA';
+
+      const promptText = [
+        `Evaluasi pengajuan beasiswa santri berikut secara objektif, bijak, dan memotivasi:`,
+        `- Nama Santri: ${String(studentName).slice(0, 80)}`,
+        `- Asal Madrasah/Pesantren: ${String(schoolName || 'Belum dicantumkan').slice(0, 100)}`,
+        `- Jenjang: ${levelLabel}`,
+        `- Jalur Pilihan: ${trackLabel}`,
+        `- Minat Bidang IPA: ${String(focusSubject).slice(0, 50)}`,
+        `- Rekam Belajar Nyata di Santri313: ${quizSessions} sesi kuis selesai, rata-rata skor ${quizAvg}%, ${perfectCount} kali skor 100%, ${badgesCount} lencana prestasi terbuka, ${masteredCards} kartu flashcard dikuasai.`,
+        `- Esai / Kondisi & Cita-cita Santri: "${essay.trim().slice(0, 1200)}"`,
+      ].join('\n');
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: promptText,
+        system_instruction:
+          'Anda adalah Dewan Pembina Beasiswa Cerdas Santri313. Nilai kelayakan secara adil berdasarkan rekam belajar nyata dan motivasi santri, tanpa mengarang angka palsu, serta berikan rekomendasi paket dukungan dan rencana belajar IPA yang konkret dalam Bahasa Indonesia.',
+        generation_config: {
+          thinking_level: 'low',
+        },
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              statusRekomendasi: {
+                type: 'string',
+                description:
+                  'Status singkat: Sangat Direkomendasikan, Layak dengan Penguatan, atau Tahap Pembinaan Awal',
+              },
+              prioritasDukungan: {
+                type: 'string',
+                description:
+                  'Bentuk dukungan prioritas yang disarankan (misalnya Subsidi Kitab & Alat Lab IPA, Pembinaan KSM/OSN, atau Keringanan SPP)',
+              },
+              analisisKekuatan: {
+                type: 'string',
+                description:
+                  'Ringkasan 2 kalimat mengenai kekuatan rekam belajar dan motivasi santri',
+              },
+              rencanaTindakLanjut: {
+                type: 'array',
+                items: { type: 'string' },
+                description:
+                  'Tepat 3 langkah konkret bagi santri untuk memperkuat kelayakan beasiswa IPA',
+              },
+              pesanPembina: {
+                type: 'string',
+                description: 'Pesan penyemangat yang santun dan bernilai adab keilmuan',
+              },
+            },
+            required: [
+              'statusRekomendasi',
+              'prioritasDukungan',
+              'analisisKekuatan',
+              'rencanaTindakLanjut',
+              'pesanPembina',
+            ],
+          },
+        },
+      });
+
+      const jsonStr = interaction.output_text?.trim() || '{}';
+      const parsed = JSON.parse(jsonStr);
+      res.json({
+        evaluation: {
+          statusRekomendasi: parsed.statusRekomendasi || 'Layak dengan Penguatan',
+          prioritasDukungan: parsed.prioritasDukungan || trackLabel,
+          analisisKekuatan: parsed.analisisKekuatan || '',
+          rencanaTindakLanjut: Array.isArray(parsed.rencanaTindakLanjut)
+            ? parsed.rencanaTindakLanjut.slice(0, 3)
+            : [],
+          pesanPembina: parsed.pesanPembina || '',
+        },
+      });
+    } catch (err) {
+      const formatted = formatApiError(err);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/beasiswa/advisor', async (req, res) => {
+    try {
+      const { question, contextSummary = '' } = req.body ?? {};
+      if (!question || typeof question !== 'string' || !question.trim()) {
+        res.status(400).json({ error: 'Pertanyaan seputar shodaqoh, infaq, atau beasiswa tidak boleh kosong.' });
+        return;
+      }
+
+      const ai = createAiClient();
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: `${contextSummary ? `Konteks perencanaan saat ini: ${String(contextSummary).slice(0, 400)}\n\n` : ''}Pertanyaan: ${question.trim().slice(0, 1000)}`,
+        system_instruction: [
+          'Anda adalah "Konsultan Amanah Santri313", pembimbing cerdas di bidang shodaqoh, infaq pendidikan, zakat dasar, dan pengelolaan beasiswa santri.',
+          'Berikan jawaban yang jelas, praktis, santun, seimbang antara prinsip syariah yang mu’tabar dan tata kelola filantropi pendidikan yang transparan.',
+          'Jangan mengklaim fatwa absolut untuk kasus hukum kompleks; arahkan hal spesifik ke asatidz/amil setempat bila perlu, namun tetap berikan panduan hitung dan perencanaan yang langsung bermanfaat.',
+        ].join('\n'),
+        generation_config: {
+          thinking_level: 'low',
+        },
+        store: false,
+      });
+
+      res.json({
+        answer:
+          interaction.output_text?.trim() ||
+          'Maaf, konsultan belum dapat menyusun jawaban saat ini. Silakan coba lagi.',
+      });
+    } catch (err) {
+      const formatted = formatApiError(err);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

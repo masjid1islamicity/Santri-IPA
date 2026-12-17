@@ -6,6 +6,7 @@ import { CurriculumAndQuiz } from './components/CurriculumAndQuiz';
 import { ScienceGlossary } from './components/ScienceGlossary';
 import { ScienceFlashcards } from './components/ScienceFlashcards';
 import { ProgressAnalyticsDashboard } from './components/ProgressAnalyticsDashboard';
+import { BeasiswaInfaqHub } from './components/BeasiswaInfaqHub';
 import { DevAssistantStudio } from './components/DevAssistantStudio';
 import {
   EducationLevel,
@@ -393,6 +394,12 @@ export default function App() {
           customTopics={customTopics}
           onAskTutorFromFlashcard={handleDispatchToTutor}
         />
+
+        {/* SCHOLARSHIP, SHODAQOH & INFAQ CERDAS */}
+        <BeasiswaInfaqHub
+          isDark={isDark}
+          onScrollToQuiz={() => scrollToSection('kuis-harian')}
+        />
       </main>
 
       <footer className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -421,6 +428,9 @@ export default function App() {
             </a>
             <a href="#flashcard" className="hover:text-slate-900 dark:hover:text-slate-100">
               Flashcard
+            </a>
+            <a href="#beasiswa-infaq" className="hover:text-slate-900 dark:hover:text-slate-100">
+              Beasiswa & Infaq
             </a>
           </div>
         </div>

@@ -903,6 +903,17 @@ export const ProgressAnalyticsDashboard: React.FC<ProgressAnalyticsDashboardProp
                       )} skor 100% lagi menuju tingkat berikutnya)`
                     : honorTier.description}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('beasiswa-infaq');
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Ajukan Beasiswa dengan Portofolio Prestasi Ini
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
 
